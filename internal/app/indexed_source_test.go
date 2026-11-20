@@ -26,14 +26,14 @@ func TestIndexedSourceCachesSuccessfulSnapshotAndRetriesFailure(t *testing.T) {
 		}
 		return &fsearchdb.Database{}, nil
 	})
-	if _, err := source.load(context.Background()); err == nil {
+	if _, err := source.load(context.Background(), indexScopeAll); err == nil {
 		t.Fatal("first load succeeded; want retryable failure")
 	}
-	first, err := source.load(context.Background())
+	first, err := source.load(context.Background(), indexScopeAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := source.load(context.Background())
+	second, err := source.load(context.Background(), indexScopeAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +109,10 @@ func TestIndexedSourceCanceledLoadCanRetry(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := source.load(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := source.load(ctx, indexScopeAll); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled load error = %v", err)
 	}
-	if _, err := source.load(context.Background()); err != nil {
+	if _, err := source.load(context.Background(), indexScopeAll); err != nil {
 		t.Fatal(err)
 	}
 	if calls.Load() != 2 {

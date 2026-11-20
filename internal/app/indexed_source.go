@@ -19,8 +19,24 @@ import (
 
 type IndexLoader func(context.Context, string) (*fsearchdb.Database, error)
 
-// indexedSource owns one decoded saved database for the lifetime of a picker
-// session. Failed and canceled attempts are intentionally not cached.
+// indexScope selects how much of the platform index a view needs.
+type indexScope uint8
+
+const (
+	indexScopeAll indexScope = iota
+	indexScopeDirectories
+)
+
+func indexScopeFor(request candidate.BuildRequest) indexScope {
+	if request.Picker == protocol.PickerCD {
+		return indexScopeDirectories
+	}
+	return indexScopeAll
+}
+
+// indexedSource owns the decoded index snapshots for the lifetime of a picker
+// session. A complete snapshot also serves directory-only views. Failed and
+// canceled attempts are intentionally not cached.
 type indexedSource struct {
 	home        string
 	environment []string
@@ -29,6 +45,7 @@ type indexedSource struct {
 
 	mu            sync.Mutex
 	database      *fsearchdb.Database
+	directories   *fsearchdb.Database
 	loading       chan struct{}
 	maxFrameBytes uint64
 }
@@ -54,11 +71,16 @@ func newIndexedSource(home string, environment []string, loader IndexLoader) *in
 	}
 }
 
-func (source *indexedSource) load(ctx context.Context) (*fsearchdb.Database, error) {
+func (source *indexedSource) load(ctx context.Context, scope indexScope) (*fsearchdb.Database, error) {
 	for {
 		source.mu.Lock()
 		if source.database != nil {
 			database := source.database
+			source.mu.Unlock()
+			return database, nil
+		}
+		if scope == indexScopeDirectories && source.directories != nil {
+			database := source.directories
 			source.mu.Unlock()
 			return database, nil
 		}
@@ -77,11 +99,14 @@ func (source *indexedSource) load(ctx context.Context) (*fsearchdb.Database, err
 
 		var database *fsearchdb.Database
 		var err error
+		loaded := scope
 		if source.loader != nil {
+			// Saved snapshots are always complete.
+			loaded = indexScopeAll
 			path := fsearchdb.DefaultPath(source.home, source.lookup)
 			database, err = source.loader(ctx, path)
 		} else {
-			database, err = loadDefaultIndex(ctx, source.home, source.environment)
+			database, err = loadDefaultIndex(ctx, source.home, source.environment, scope == indexScopeDirectories)
 		}
 		if cause := context.Cause(ctx); cause != nil {
 			database = nil
@@ -90,7 +115,11 @@ func (source *indexedSource) load(ctx context.Context) (*fsearchdb.Database, err
 
 		source.mu.Lock()
 		if err == nil && database != nil {
-			source.database = database
+			if loaded == indexScopeDirectories {
+				source.directories = database
+			} else {
+				source.database = database
+			}
 		} else if err == nil {
 			err = errors.New("indexed source loader returned nil")
 		}
@@ -108,7 +137,7 @@ func (source *indexedSource) cache(database *fsearchdb.Database) {
 }
 
 func (source *indexedSource) build(ctx context.Context, request candidate.BuildRequest) (candidate.BuildResult, error) {
-	database, err := source.load(ctx)
+	database, err := source.load(ctx, indexScopeFor(request))
 	if err != nil {
 		return candidate.BuildResult{}, err
 	}
@@ -143,6 +172,9 @@ func indexedFrameSizeExceeds(records []candidate.Record, limit uint64) (uint64, 
 func (source *indexedSource) header(picker protocol.Picker, filesOnly bool) string {
 	source.mu.Lock()
 	database := source.database
+	if database == nil {
+		database = source.directories
+	}
 	source.mu.Unlock()
 	label := indexedSourceName()
 	if filesOnly {

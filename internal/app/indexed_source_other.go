@@ -9,7 +9,8 @@ import (
 	"github.com/AntoineGS/shell-picker/internal/fsearchdb"
 )
 
-func loadDefaultIndex(ctx context.Context, home string, environment []string) (*fsearchdb.Database, error) {
+// FSearch saves one complete database, so the directory-only hint is unused.
+func loadDefaultIndex(ctx context.Context, home string, environment []string, _ bool) (*fsearchdb.Database, error) {
 	values := make(map[string]string)
 	for _, entry := range environment {
 		if key, value, ok := strings.Cut(entry, "="); ok {

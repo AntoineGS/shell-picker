@@ -26,21 +26,26 @@ const (
 	unearthWaitDelay      = 2 * time.Second
 )
 
-func loadDefaultIndex(ctx context.Context, root string, environment []string) (*fsearchdb.Database, error) {
-	return loadUnearth(ctx, root, environment)
+func loadDefaultIndex(ctx context.Context, root string, environment []string, directoriesOnly bool) (*fsearchdb.Database, error) {
+	return loadUnearth(ctx, root, environment, directoriesOnly)
 }
 
 func indexedSourceName() string { return "Unearth" }
 
-func loadUnearth(ctx context.Context, root string, environment []string) (*fsearchdb.Database, error) {
+func loadUnearth(ctx context.Context, root string, environment []string, directoriesOnly bool) (*fsearchdb.Database, error) {
 	executable, err := findUnearth(environment)
 	if err != nil {
 		return nil, err
 	}
+	args := []string{"--require-live-index", "--index-binary"}
+	if directoriesOnly {
+		args = append(args, "--dir")
+	}
+	args = append(args, "*", "--hidden", root)
 	stdout, stdoutWriter := io.Pipe()
 	var stderr limitedBuffer
 	child, err := (process.Runner{}).Start(ctx, process.Spec{
-		Path: executable, Args: []string{"--require-live-index", "--index-binary", "*", "--hidden", root},
+		Path: executable, Args: args,
 		Env: environment, Stdout: stdoutWriter, Stderr: &stderr,
 		Containment: process.ContainmentOwnTree, WaitDelay: unearthWaitDelay,
 	})

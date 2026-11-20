@@ -95,7 +95,7 @@ func TestLoadUnearthUsesChildEnvironmentAndRejectsFailedProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := loadUnearth(context.Background(), "/fixture", []string{"PATH=" + bin})
+	got, err := loadUnearth(context.Background(), "/fixture", []string{"PATH=" + bin}, false)
 	if err == nil {
 		t.Fatalf("loadUnearth() = %#v; want process failure", got)
 	}
@@ -124,7 +124,7 @@ func TestLoadUnearthPassesStrictLiveQueryArguments(t *testing.T) {
 
 	got, err := loadUnearth(context.Background(), "/fixture", []string{
 		"PATH=" + bin, "ARGUMENT_LOG=" + argsPath, "RECORDS=" + streamPath,
-	})
+	}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestLoadUnearthHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := loadUnearth(ctx, "/fixture", []string{"PATH=" + bin})
+	_, err := loadUnearth(ctx, "/fixture", []string{"PATH=" + bin}, false)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("loadUnearth() error = %v; want context.Canceled", err)
 	}
@@ -248,7 +248,7 @@ func TestLoadUnearthCancellationClosesInheritedOutputPipes(t *testing.T) {
 	go func() {
 		database, err := loadUnearth(ctx, "/fixture", []string{
 			"PATH=" + bin, "STARTED=" + startedPath,
-		})
+		}, false)
 		done <- result{database: database, err: err}
 	}()
 

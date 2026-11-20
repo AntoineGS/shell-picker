@@ -21,7 +21,7 @@ func supportsInitialIndexedStream() bool { return true }
 
 func (source *indexedSource) streamInitial(ctx context.Context, request candidate.BuildRequest, output io.Writer) (*fsearchdb.Database, []candidate.Record, error) {
 	if source.loader != nil {
-		database, err := source.load(ctx)
+		database, err := source.load(ctx, indexScopeFor(request))
 		if err != nil {
 			return nil, nil, err
 		}
