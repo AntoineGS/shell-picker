@@ -56,6 +56,8 @@ type treeHandle interface {
 
 type renderSession struct {
 	tree       treeHandle
+	killed     bool
+	killErr    error
 	retainTree func(*process.Child) (treeHandle, error)
 	started    bool
 	cleanup    func() bool
@@ -83,10 +85,7 @@ func (session *renderSession) start(child *process.Child) (bool, error) {
 }
 func (session *renderSession) terminal(cause error) error {
 	cleaned := session.cleanup == nil || session.cleanup()
-	var killErr error
-	if session.tree != nil {
-		killErr = session.tree.KillTree()
-	}
+	killErr := session.killTree()
 	deadline := cleanupNow().Add(time.Second)
 	for !cleaned && cleanupNow().Before(deadline) {
 		cleaned = session.cleanup()

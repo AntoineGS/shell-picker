@@ -20,13 +20,23 @@ func waitConverter(wait <-chan error, ticks <-chan time.Time, temp *converterArt
 		case <-ticks:
 			if size, err := temp.Size(); err == nil && size > maxCachedArtifactBytes {
 				_ = temp.Cleanup()
-				if session.tree != nil {
-					_ = session.tree.KillTree()
-				}
+				_ = session.killTree()
 				<-wait
 				_ = temp.Cleanup()
 				return nil, session.terminal(ErrArtifactLimit)
 			}
 		}
 	}
+}
+
+// killTree kills the retained tree at most once per session. Polling kills a
+// converter before waiting for it, so the terminal cleanup that follows must
+// not repeat the kill.
+func (session *renderSession) killTree() error {
+	if session.tree == nil || session.killed {
+		return session.killErr
+	}
+	session.killed = true
+	session.killErr = session.tree.KillTree()
+	return session.killErr
 }

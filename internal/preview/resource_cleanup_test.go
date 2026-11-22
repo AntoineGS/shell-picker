@@ -192,3 +192,31 @@ func assertPIDFilesGone(t *testing.T, paths ...string) {
 		}
 	}
 }
+
+func TestConverterPollingKillsRetainedTreeExactlyOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("direct shell process fixture is Unix-specific")
+	}
+	tools := t.TempDir()
+	// Keep running after the artifact exceeds the limit so polling, not the
+	// final validation after exit, detects it. The fake tree cannot kill.
+	script := "#!/bin/sh\n/usr/bin/truncate -s 67108865 \"$4.jpg\"\n/bin/sleep 0.5\n"
+	if err := os.WriteFile(filepath.Join(tools, "pdftoppm"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "document.pdf")
+	if err := os.WriteFile(path, []byte("%PDF-1.7\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache := mustNewCache(t, t.TempDir(), 512<<20)
+	var output bytes.Buffer
+	options := testOptions(&output)
+	options.Cache, options.Environment = cache, []string{"PATH=" + tools}
+	tree := &fakeTreeHandle{}
+	options.retainTree = func(*processpkg.Child) (treeHandle, error) { return tree, nil }
+	err := Render(context.Background(), resolved(path), options)
+	if !errors.Is(err, ErrTerminalResource) || !errors.Is(err, ErrArtifactLimit) || tree.kills != 1 || tree.closes != 1 {
+		t.Fatalf("err=%v tree=%+v; want one kill for the polled artifact limit", err, tree)
+	}
+	assertNoCacheTemps(t, cache.root)
+}

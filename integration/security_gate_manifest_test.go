@@ -181,7 +181,7 @@ var task20GateManifest = []task20GatePackage{
 		"TestSessionStopAndWaitAreSafeBeforeStartAndRepeated",
 		"TestConcurrentPreStartLifecycleCallsReachOneTerminalState",
 	}},
-	{path: "./internal/preview", selectedUnix: 34, selectedWindows: 41, tests: []string{
+	{path: "./internal/preview", selectedUnix: 35, selectedWindows: 42, tests: []string{
 		"TestArchiveLimitsEntriesBytesAndDeadline",
 		"TestZipPreflightRejectsCentralDirectoryBombBeforeArchiveOpen",
 		"TestZipPreflightMatchesGoDirectorySizeZIP64Sentinel",
