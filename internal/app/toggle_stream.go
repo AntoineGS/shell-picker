@@ -25,6 +25,17 @@ type toggleStreams struct {
 	mu     sync.Mutex
 	nextID uint64
 	active *toggleStream
+	// failureHeader is returned once by the display callback that renders a
+	// failed stream's browser restoration.
+	failureHeader string
+}
+
+func (streams *toggleStreams) takeFailureHeader() string {
+	streams.mu.Lock()
+	defer streams.mu.Unlock()
+	header := streams.failureHeader
+	streams.failureHeader = ""
+	return header
 }
 
 type toggleStream struct {
@@ -196,6 +207,13 @@ func (backend *pickerBackend) restoreBrowserAfterStream(ctx context.Context, eve
 		effect.ErrorPrompt = true
 	}
 	backend.decorateHeader(&effect, transition.Snapshot.State())
+	if failed && (effect.SetQuery || effect.RestorePositions != "" || effect.SetSearchQuery) {
+		// fzf renders the header of a query-restoring effect through the
+		// display callback, which would otherwise show the browser header.
+		backend.toggles.mu.Lock()
+		backend.toggles.failureHeader = effect.Header
+		backend.toggles.mu.Unlock()
+	}
 	return sessionipc.EventResult{Effect: effect}, nil
 }
 

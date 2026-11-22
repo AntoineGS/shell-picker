@@ -216,6 +216,9 @@ func (backend *pickerBackend) CurrentHeader(ctx context.Context) (header string,
 	if stream := backend.toggles.current(); stream != nil {
 		return loadingIndexHeader(backend.commandHeader, stream.build.FilesOnly), nil
 	}
+	if header := backend.toggles.takeFailureHeader(); header != "" {
+		return header, nil
+	}
 	return pickerHeader(backend.commandHeader, state, backend.indexed), nil
 }
 

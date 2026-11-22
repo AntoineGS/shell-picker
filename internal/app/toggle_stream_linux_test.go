@@ -169,6 +169,14 @@ func TestStreamedToggleFailureRestoresBrowserWithRetryHeader(t *testing.T) {
 			if source, count := fixture.source(t); source != protocol.SourceBrowser || count != 1 {
 				t.Fatalf("source after failure = %q with %d records; want the browser list", source, count)
 			}
+			// fzf renders this header through the display callback because the
+			// effect also restores the browser query.
+			if header, err := fixture.backend.CurrentHeader(context.Background()); err != nil || header != loaded.Header {
+				t.Fatalf("displayed header after failure = %q, %v; want %q", header, err, loaded.Header)
+			}
+			if header, err := fixture.backend.CurrentHeader(context.Background()); err != nil || strings.Contains(header, "unavailable") {
+				t.Fatalf("later header = %q, %v; want the ordinary browser header", header, err)
+			}
 		})
 	}
 }

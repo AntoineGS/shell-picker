@@ -21,14 +21,21 @@ var (
 	streamLoadingKeys = inputLoadingKeys[1:]
 )
 
-func loadCompletionBindings(completion bool) []string {
+// restoreLoadingKeys rebinds every key gated while a list loads. It precedes
+// the mode rebind or unbind of the same action list, so a restored mode such
+// as Add can still disable navigation keys afterwards.
+func restoreLoadingKeys(completion bool) action {
 	restored := appendKeys(inputLoadingKeys)
 	if completion {
 		restored = append(restored, "change")
 	}
+	return keyAction("rebind", restored)
+}
+
+func loadCompletionBindings(completion bool) []string {
 	return []string{
-		binding(loadCompletionKey, keyAction("unbind", []string{loadCompletionKey}),
-			transformEvent(protocol.OpInputLoaded), keyAction("rebind", restored), changePreviewDefault()),
+		binding(loadCompletionKey, keyAction("unbind", []string{loadCompletionKey}), restoreLoadingKeys(completion),
+			transformEvent(protocol.OpInputLoaded), changePreviewDefault()),
 		binding("load", trigger(loadCompletionKey)),
 	}
 }
@@ -54,10 +61,11 @@ func streamLoadActions(effect protocol.Effect) []action {
 }
 
 // cancelStreamActions disarms the load completion so the restore reload that
-// follows does not report a streamed load completion.
+// follows does not report a streamed load completion, and restores the keys
+// the stream gated.
 func cancelStreamActions(effect protocol.Effect) []action {
 	if !effect.CancelStream {
 		return nil
 	}
-	return []action{keyAction("unbind", []string{loadCompletionKey})}
+	return []action{keyAction("unbind", []string{loadCompletionKey}), restoreLoadingKeys(effect.Completion)}
 }

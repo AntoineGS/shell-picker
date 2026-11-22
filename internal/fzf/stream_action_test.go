@@ -32,11 +32,24 @@ func TestRenderStreamLoadGatesNavigationAfterModeRebind(t *testing.T) {
 	}
 }
 
-func TestRenderCancelStreamDisarmsLoadEventBeforeRestore(t *testing.T) {
+func TestRenderCancelStreamDisarmsLoadEventAndRestoresGatedKeys(t *testing.T) {
 	got, err := RenderEffect(protocol.Effect{CancelStream: true, RestoreGeneration: 5})
-	want := "unbind(ctrl-alt-shift-end)+reload-sync(l:5)+wait+change-preview(p)+unbind(change)"
+	want := "unbind(ctrl-alt-shift-end)+rebind(ctrl-f,ctrl-alt-f,ctrl-l,tab,right,ctrl-h,left,/,~,shift-scroll-up,shift-scroll-down)+" +
+		"reload-sync(l:5)+wait+change-preview(p)+unbind(change)"
 	if err != nil || got != want {
 		t.Fatalf("got=%q want=%q err=%v", got, want, err)
+	}
+}
+
+func TestRenderCancelStreamLetsRestoredModeUnbindAfterRestoringKeys(t *testing.T) {
+	got, err := RenderEffect(protocol.Effect{CancelStream: true, RestoreGeneration: 5, Rebind: protocol.ModeAdd, Completion: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := strings.Index(got, "rebind(ctrl-f,")
+	modeUnbind := strings.Index(got, "unbind(ctrl-l,")
+	if restored < 0 || modeUnbind < restored || !strings.Contains(got, "shift-scroll-down,change)") {
+		t.Fatalf("cancel must restore gated keys, including completion edits, before the mode unbinds: %q", got)
 	}
 }
 
@@ -71,6 +84,9 @@ func TestStreamToggleOptionsArmLoadCompletionOnlyOnDemand(t *testing.T) {
 		if !strings.Contains(completion, want) {
 			t.Errorf("load completion binding %q lacks %q", completion, want)
 		}
+	}
+	if strings.Index(completion, "rebind(ctrl-f,") > strings.Index(completion, "transform(e:il)") {
+		t.Errorf("load completion %q must restore keys before its effect, so a restored mode can unbind them", completion)
 	}
 	if !strings.Contains(bindings["start"], "unbind(ctrl-alt-shift-end)") {
 		t.Errorf("start %q must disarm the load completion until a toggle streams", bindings["start"])

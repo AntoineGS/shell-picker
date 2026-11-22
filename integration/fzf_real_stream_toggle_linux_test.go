@@ -13,8 +13,9 @@ import (
 )
 
 // slowIndexFixture serves first immediately, then blocks the fake unearth
-// until the returned release file exists.
-func (fixture *realFZFFixture) slowIndexFixture(t *testing.T, first, rest []byte) ([]string, string) {
+// until the returned release file exists. Released, it serves rest or, when
+// fail is set, exits unsuccessfully.
+func (fixture *realFZFFixture) slowIndexFixture(t *testing.T, first, rest []byte, fail bool) ([]string, string) {
 	t.Helper()
 	bin := filepath.Join(fixture.root, "slow-unearth-bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
@@ -37,8 +38,12 @@ func (fixture *realFZFFixture) slowIndexFixture(t *testing.T, first, rest []byte
 	firstPath, restPath := write("slow-first", first), write("slow-rest", rest)
 	release := filepath.Join(fixture.root, "slow-release")
 	t.Cleanup(func() { _ = os.WriteFile(release, nil, 0o600) })
+	finish := "exec /bin/cat \"$SLOW_REST\"\n"
+	if fail {
+		finish = "echo 'index not ready' >&2\nexit 3\n"
+	}
 	script := "#!/bin/sh\n/bin/cat \"$SLOW_FIRST\"\n" +
-		"while [ ! -e \"$SLOW_RELEASE\" ]; do sleep 0.05; done\nexec /bin/cat \"$SLOW_REST\"\n"
+		"while [ ! -e \"$SLOW_RELEASE\" ]; do sleep 0.05; done\n" + finish
 	if err := os.WriteFile(filepath.Join(bin, "unearth"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +59,9 @@ func TestRealFZFStreamedSourceSwitchShowsRecordsEarlyAndCtrlFCancels(t *testing.
 	if err := os.WriteFile(alpha, []byte("browser file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	environment, _ := fixture.slowIndexFixture(t,
+	environment, release := fixture.slowIndexFixture(t,
 		[]byte(filepath.Join(fixture.cwd, "streamed-early.txt")),
-		[]byte(filepath.Join(fixture.cwd, "streamed-late.txt")))
+		[]byte(filepath.Join(fixture.cwd, "streamed-late.txt")), false)
 
 	term := fixture.startSized(t, protocol.PickerCP, environment, 120, 35)
 	defer term.Close()
@@ -77,11 +82,57 @@ func TestRealFZFStreamedSourceSwitchShowsRecordsEarlyAndCtrlFCancels(t *testing.
 	sendAndWait(t, term, []byte{0x06}, barrier{Event: "callback.event", Operation: "sf", Count: 2})
 	waitForTerminalTextAfter(t, term, beforeCancel, "alpha.txt")
 
+	// Cancelling restores every key the stream gated, including Ctrl-Alt-F.
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	beforeFilesSearch := len(term.Output())
+	sendAndWait(t, term, []byte{0x1b, 0x06}, barrier{Event: "callback.event", Operation: "fa", Count: 1})
+	waitForTerminalTextAfter(t, term, beforeFilesSearch, "streamed-late.txt")
+	beforeBrowser := len(term.Output())
+	sendAndWait(t, term, []byte{0x06}, barrier{Event: "callback.event", Operation: "sf", Count: 3})
+	waitForTerminalTextAfter(t, term, beforeBrowser, "alpha.txt")
+
 	beforeBrowserQuery := len(term.Output())
 	if err := term.Send([]byte("alpha.txt")); err != nil {
 		t.Fatal(err)
 	}
 	waitForTerminalTextAfter(t, term, beforeBrowserQuery, "[I] alpha.txt")
+	sendAndWait(t, term, keyEnter, barrier{Event: "callback.event", Operation: "en", Count: 1})
+	if err := term.Wait(testContext(t)); err != nil {
+		t.Fatal(err)
+	}
+	fixture.AssertAccepted(t, term, filepath.Base(alpha))
+}
+
+func TestRealFZFStreamedSourceSwitchFailureRestoresBrowserWithRetryHeader(t *testing.T) {
+	fixture := newRealFZFFixture(t, requireRealFZF(t), "failed streamed source switch")
+	alpha := filepath.Join(fixture.cwd, "alpha.txt")
+	if err := os.WriteFile(alpha, []byte("browser file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	environment, release := fixture.slowIndexFixture(t,
+		[]byte(filepath.Join(fixture.cwd, "streamed-early.txt")), nil, true)
+
+	term := fixture.startSized(t, protocol.PickerCP, environment, 120, 35)
+	defer term.Close()
+	term.WaitBarrier(testContext(t), barrier{Event: "fzf.start", Count: 1})
+
+	sendAndWait(t, term, []byte{0x06}, barrier{Event: "callback.event", Operation: "sf", Count: 1})
+	waitForTerminalText(t, term, "streamed-early.txt")
+	beforeFailure := len(term.Output())
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	term.WaitBarrier(testContext(t), barrier{Event: "callback.event", Operation: "il", Count: 1})
+	waitForTerminalTextAfter(t, term, beforeFailure, "unavailable")
+	waitForTerminalTextAfter(t, term, beforeFailure, "alpha.txt")
+
+	beforeQuery := len(term.Output())
+	if err := term.Send([]byte("alpha.txt")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTerminalTextAfter(t, term, beforeQuery, "[I] alpha.txt")
 	sendAndWait(t, term, keyEnter, barrier{Event: "callback.event", Operation: "en", Count: 1})
 	if err := term.Wait(testContext(t)); err != nil {
 		t.Fatal(err)
