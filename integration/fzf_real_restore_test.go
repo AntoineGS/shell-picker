@@ -30,6 +30,11 @@ func TestRealFZFRestoreSurvivesRapidTyping(t *testing.T) {
 		beforeInvalid := len(term.Output())
 		sendAndWait(t, term, []byte{'/'}, barrier{Event: "callback.event", Operation: "sl", Count: attempt + 1})
 		waitForTerminalTextAfter(t, term, beforeInvalid, "0/0")
+		// fzf draws the empty count before the matcher's final result releases
+		// the invalid effect's wait, and drops keys while blocked. The preview
+		// switches in the same deferred batch that rebinds change, so it proves
+		// the restore edit below will be seen.
+		waitForTerminalTextAfter(t, term, beforeInvalid, "[Invalid Path]")
 
 		// The first edit restores the same generation. Deliver more typing
 		// with it to exercise the coordinator's load reservation.
