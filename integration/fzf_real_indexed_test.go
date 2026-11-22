@@ -113,20 +113,25 @@ func TestRealFZFStandaloneSearchAcceptsMultiplePathsAfterFiltering(t *testing.T)
 	}
 
 	for _, name := range []string{"qz-first.txt", "qz-second.txt"} {
-		beforeQuery := len(term.Output())
 		if name == "qz-second.txt" {
+			beforeClear := len(term.Output())
 			for range len("qz-first.txt") {
 				if err := term.Send([]byte{0x7f}); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := term.Send([]byte(name)); err != nil {
-				t.Fatal(err)
-			}
-		} else if err := term.Send([]byte(name)); err != nil {
+			// Both rows match again, so no stale one-row count can satisfy
+			// the barrier below.
+			waitForTerminalTextAfter(t, term, beforeClear, "2/2")
+		}
+		beforeQuery := len(term.Output())
+		if err := term.Send([]byte(name)); err != nil {
 			t.Fatal(err)
 		}
 		waitForTerminalTextAfter(t, term, beforeQuery, name)
+		// fzf echoes the query before its matcher refilters. Waiting for the
+		// one-row count proves focus moved to the named row before marking.
+		waitForTerminalTextAfter(t, term, beforeQuery, "1/2")
 		if err := term.Send(keyCtrlSpace); err != nil {
 			t.Fatal(err)
 		}
