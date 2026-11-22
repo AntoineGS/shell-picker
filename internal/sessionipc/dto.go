@@ -54,6 +54,11 @@ type LoadRequest struct {
 	EventID    uint64 `json:"event_id"`
 }
 
+// StreamLoadRequest names one streamed source switch published by an event.
+type StreamLoadRequest struct {
+	Stream uint64 `json:"stream"`
+}
+
 type DisplayRequest struct{}
 
 type DisplayResponse struct {
@@ -84,6 +89,13 @@ type Backend interface {
 	CurrentHeader(context.Context) (string, error)
 	ResolvePreview(context.Context, []byte) (protocol.ResolvedCandidate, error)
 	RecordPreview(context.Context, PreviewRequest) error
+}
+
+// StreamLoader is an optional backend hook that writes framed records for a
+// streamed source switch as they become available. A returned error after
+// the first write invalidates everything already written.
+type StreamLoader interface {
+	StreamLoad(context.Context, StreamLoadRequest, io.Writer) error
 }
 
 // EventFinalizer is an optional backend hook invoked after the event response

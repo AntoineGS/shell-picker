@@ -34,23 +34,40 @@ func TestInstalledFZFFullOptionsDynamicKeyActionsAreParseable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	generated, err := Options(OptionsConfig{Picker: protocol.PickerCD, Prompt: "[I] ", Header: "/work/"})
+	streamed, err := RenderEffect(protocol.Effect{StreamLoad: 3, Rebind: protocol.ModeInsert, Completion: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := make([]string, 0, len(generated)+1)
-	for _, option := range generated {
-		if strings.HasPrefix(option, "--bind=") {
-			args = append(args, option)
-		}
-	}
-	args = append(args, "--filter=candidate")
-	cmd := exec.Command(path, args...)
-	cmd.Env = processpkg.SanitizeEnv(os.Environ(), map[string]string{"TERM": "xterm-256color"})
-	cmd.Stdin = strings.NewReader("candidate\n")
-	output, err := cmd.CombinedOutput()
+	canceled, err := RenderEffect(protocol.Effect{CancelStream: true, ReloadGeneration: 4})
 	if err != nil {
-		t.Fatalf("fzf rejected complete generated options: %v; output=%q", err, output)
+		t.Fatal(err)
+	}
+	for name, config := range map[string]OptionsConfig{
+		"cd":             {Picker: protocol.PickerCD, Prompt: "[I] ", Header: "/work/"},
+		"stream toggles": {Picker: protocol.PickerCP, Prompt: "[I] ", Header: "/work/", StreamToggles: true},
+		"initial stream": {Picker: protocol.PickerSearch, Prompt: "[I] ", Header: "Unearth", InitialLoading: true,
+			StreamToggles: true, Completion: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			generated, err := Options(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := make([]string, 0, len(generated)+3)
+			for _, option := range generated {
+				if strings.HasPrefix(option, "--bind=") {
+					args = append(args, option)
+				}
+			}
+			args = append(args, "--bind=f1:"+streamed, "--bind=f2:"+canceled, "--filter=candidate")
+			cmd := exec.Command(path, args...)
+			cmd.Env = processpkg.SanitizeEnv(os.Environ(), map[string]string{"TERM": "xterm-256color"})
+			cmd.Stdin = strings.NewReader("candidate\n")
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("fzf rejected complete generated options: %v; output=%q", err, output)
+			}
+		})
 	}
 }
 

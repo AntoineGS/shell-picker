@@ -69,16 +69,19 @@ func TestInitialStreamSearchGatesActionsUntilInputLoad(t *testing.T) {
 			t.Errorf("stream options lack %q: %q", want, options)
 		}
 	}
+	if !slices.Contains(options, "--bind=load:trigger(ctrl-alt-shift-end)") {
+		t.Errorf("stream options lack the load completion trigger: %q", options)
+	}
 	var loadBinding string
 	for _, option := range options {
-		if strings.HasPrefix(option, "--bind=load:") {
+		if strings.HasPrefix(option, "--bind=ctrl-alt-shift-end:") {
 			loadBinding = option
 		}
 	}
-	for _, want := range []string{"unbind(load)", "rebind(", "ctrl-f",
+	for _, want := range []string{"unbind(ctrl-alt-shift-end)", "rebind(", "ctrl-f",
 		"ctrl-alt-f", "transform(e:il)", "change-preview(p)", "shift-scroll-up,shift-scroll-down"} {
 		if !strings.Contains(loadBinding, want) {
-			t.Errorf("load binding %q lacks %q", loadBinding, want)
+			t.Errorf("load completion binding %q lacks %q", loadBinding, want)
 		}
 	}
 	if slices.Contains(options, "--preview=p") {

@@ -96,6 +96,8 @@ type Effect struct {
 	InvalidPath       bool        `json:"invalid_path"`
 	ReloadGeneration  uint64      `json:"reload_generation"`
 	RestoreGeneration uint64      `json:"restore_generation"`
+	StreamLoad        uint64      `json:"stream_load"`
+	CancelStream      bool        `json:"cancel_stream"`
 	Cursor            CursorShape `json:"cursor"`
 	ErrorPrompt       bool        `json:"error_prompt"`
 }

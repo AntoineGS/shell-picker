@@ -140,6 +140,8 @@ func (server *Server) ServeHTTP(response http.ResponseWriter, request *http.Requ
 		server.handleLoad(response, request, body)
 	case "/v1/load/finalize":
 		server.handleLoadFinalization(response, request, body)
+	case "/v1/load/stream":
+		server.handleStreamLoad(response, request, body)
 	case "/v1/display":
 		server.handleDisplay(response, request, body)
 	case "/v1/preview":

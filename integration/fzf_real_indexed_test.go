@@ -62,7 +62,13 @@ func TestRealFZFSourceSwitchRestoresQueriesAndSourceMarks(t *testing.T) {
 
 	sendAndWait(t, term, []byte{0x06}, barrier{Event: "callback.event", Operation: "sf", Count: 1})
 	term.WaitBarrier(testContext(t), barrier{Event: "generation.publish", Generation: 2, Count: 1})
-	term.WaitBarrier(testContext(t), barrier{Event: "callback.load", Generation: 2, Count: 1})
+	if runtime.GOOS == "linux" {
+		// Linux streams the switch; fzf reports the completed list instead
+		// of loading a published generation.
+		term.WaitBarrier(testContext(t), barrier{Event: "callback.event", Operation: "il", Count: 1})
+	} else {
+		term.WaitBarrier(testContext(t), barrier{Event: "callback.load", Generation: 2, Count: 1})
+	}
 	waitForTerminalText(t, term, expectedIndexedSourceLabel())
 	waitForTerminalText(t, term, query)
 

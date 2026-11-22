@@ -45,7 +45,7 @@ func (input *initialIndexInput) start(ctx context.Context, backend *pickerBacken
 	input.cancel = cancel
 	input.run = startInitialStream(ctx, input.writer, func(ctx context.Context, writer io.Writer) error {
 		backend.trace.event(integrationpkg.TraceEvent{Name: "generation.start", Generation: base + 1, Outcome: "ok"})
-		database, records, err := backend.indexed.streamInitial(ctx, request, writer)
+		database, records, err := backend.indexed.stream(ctx, request, writer)
 		if err != nil {
 			backend.trace.event(integrationpkg.TraceEvent{Name: "generation.discard", Generation: base + 1, Outcome: traceDiscardOutcome(err)})
 			// fzf can close the read side before returning an ordinary abort.

@@ -236,6 +236,7 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 	}
 	backend := &pickerBackend{actor: actor, metrics: metrics, trace: trace, enrichment: coordinator,
 		indexed: indexed, commandHeader: commandHeader, initialGate: stream.gate()}
+	backend.toggles.enabled = toggleStreamsSupported(coordinator, dependencies.launchFZF != nil)
 	var listenedServer *sessionipc.Server
 	listenIPC := dependencies.listenIPC
 	if listenIPC == nil {
@@ -270,7 +271,7 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 	fzfOptions, err := fzf.Options(fzf.OptionsConfig{
 		Picker: options.Picker, Prompt: initialPrompt, Header: initialHeader, ListenAddress: listenAddress,
 		Completion: options.Completion, Query: options.Query, Height: pickerHeight(options.Display, terminal),
-		InitialLoading: streamInitial,
+		InitialLoading: streamInitial, StreamToggles: backend.toggles.enabled,
 	})
 	if err != nil {
 		return protocol.Outcome{}, fmt.Errorf("build fzf options: %w", err)

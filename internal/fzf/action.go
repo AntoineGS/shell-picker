@@ -238,7 +238,11 @@ func renderEffect(effect protocol.Effect, eventID uint64) (string, error) {
 	if effect.ReloadGeneration != 0 && effect.RestoreGeneration != 0 {
 		return "", errors.New("fzf: reload and restore generations are mutually exclusive")
 	}
+	if effect.StreamLoad != 0 && (effect.ReloadGeneration != 0 || effect.RestoreGeneration != 0) {
+		return "", errors.New("fzf: a streamed load excludes synchronous reloads")
+	}
 	actions := make([]action, 0, 12)
+	actions = append(actions, cancelStreamActions(effect)...)
 	switch effect.Search {
 	case "":
 	case "on":
@@ -272,6 +276,7 @@ func renderEffect(effect protocol.Effect, eventID uint64) (string, error) {
 	if effect.RestoreGeneration != 0 {
 		actions = append(actions, reloadForEvent(effect.RestoreGeneration, eventID))
 	}
+	actions = append(actions, streamLoadActions(effect)...)
 	if effect.ClearQuery {
 		actions = append(actions, clearQuery())
 	}
@@ -306,10 +311,10 @@ func renderEffect(effect protocol.Effect, eventID uint64) (string, error) {
 		// coordinator reservation can remain held without a load callback.
 		actions = append(actions, wait())
 	}
-	if effect.ReloadGeneration != 0 {
+	if effect.ReloadGeneration != 0 || effect.StreamLoad != 0 {
 		actions = append(actions, first())
 	}
-	if effect.ReloadGeneration != 0 || effect.RestoreGeneration != 0 {
+	if effect.ReloadGeneration != 0 || effect.RestoreGeneration != 0 || effect.StreamLoad != 0 {
 		actions = append(actions, changePreviewDefault())
 		if !effect.Completion {
 			actions = append(actions, keyAction("unbind", []string{"change"}))

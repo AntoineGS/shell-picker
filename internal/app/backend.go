@@ -22,6 +22,7 @@ type pickerBackend struct {
 	stat          func(string) (os.FileInfo, error)
 	commandHeader string
 	initialGate   *initialStreamGate
+	toggles       toggleStreams
 }
 
 type initialStreamGate struct {
@@ -74,6 +75,14 @@ func (backend *pickerBackend) HandleEvent(ctx context.Context, event protocol.Ev
 		}
 		return result, handleErr
 	}
+	if stream := backend.toggles.current(); stream != nil {
+		return backend.handleToggleStreamEvent(ctx, stream, event)
+	}
+	if event.Opcode == protocol.OpInputLoaded && backend.toggles.enabled &&
+		(backend.initialGate == nil || backend.initialGate.ready()) {
+		// The streamed switch this completion belonged to was already retired.
+		return sessionipc.EventResult{Effect: protocol.Effect{Ignore: true}}, nil
+	}
 	if event.Opcode == protocol.OpInputLoaded {
 		if backend.initialGate == nil || !backend.initialGate.published() {
 			return sessionipc.EventResult{}, session.ErrInvalidEvent
@@ -98,6 +107,13 @@ func (backend *pickerBackend) HandleEvent(ctx context.Context, event protocol.Ev
 	}
 	if cause := context.Cause(ctx); cause != nil {
 		return sessionipc.EventResult{}, cause
+	}
+	if backend.toggles.enabled && event.Opcode == protocol.OpSourceToggle {
+		result, streamed, err := backend.beginToggleStream(ctx, event)
+		if err != nil || streamed {
+			backend.metrics.recordCallback(time.Since(started))
+			return result, err
+		}
 	}
 	transition, handleErr := session.Handle(ctx, backend.actor, event)
 	duration := time.Since(started)
@@ -197,6 +213,9 @@ func (backend *pickerBackend) CurrentHeader(ctx context.Context) (header string,
 	if backend.initialGate != nil && !backend.initialGate.ready() {
 		return loadingIndexHeader(backend.commandHeader, state.FilesSearch()), nil
 	}
+	if stream := backend.toggles.current(); stream != nil {
+		return loadingIndexHeader(backend.commandHeader, stream.build.FilesOnly), nil
+	}
 	return pickerHeader(backend.commandHeader, state, backend.indexed), nil
 }
 
@@ -213,6 +232,11 @@ func (backend *pickerBackend) ResolvePreview(ctx context.Context, current []byte
 		return protocol.ResolvedCandidate{}, cause
 	}
 	if backend.initialGate != nil && !backend.initialGate.ready() {
+		return protocol.ResolvedCandidate{}, sessionipc.ErrNotFound
+	}
+	// Until the streamed switch is loaded, the session still holds the
+	// previous source's records.
+	if backend.toggles.current() != nil {
 		return protocol.ResolvedCandidate{}, sessionipc.ErrNotFound
 	}
 	record, err := backend.actor.ResolveCurrent(ctx, current)

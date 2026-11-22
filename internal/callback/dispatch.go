@@ -29,6 +29,12 @@ type IPCClient interface {
 	Display(context.Context) (sessionipc.DisplayResponse, error)
 }
 
+// StreamLoadClient is implemented by IPC clients that can copy a streamed
+// source switch to fzf as it arrives.
+type StreamLoadClient interface {
+	StreamLoad(context.Context, sessionipc.StreamLoadRequest, io.Writer) error
+}
+
 type Dependencies struct {
 	Client    IPCClient
 	LookupEnv func(string) string
@@ -55,6 +61,12 @@ func Dispatch(ctx context.Context, command Command, dependencies Dependencies) e
 		return dispatchEvent(ctx, command, dependencies)
 	case KindLoad:
 		return dispatchLoad(ctx, command, dependencies)
+	case KindStreamLoad:
+		streamer, ok := dependencies.Client.(StreamLoadClient)
+		if !ok {
+			return errors.New("callback: streamed load unavailable")
+		}
+		return streamer.StreamLoad(ctx, sessionipc.StreamLoadRequest{Stream: command.Generation}, dependencies.Stdout)
 	case KindPreview:
 		return dispatchPreview(ctx, dependencies)
 	case KindDisplay:

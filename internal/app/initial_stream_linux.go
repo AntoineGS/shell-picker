@@ -19,9 +19,13 @@ const (
 
 func supportsInitialIndexedStream() bool { return true }
 
-func (source *indexedSource) streamInitial(ctx context.Context, request candidate.BuildRequest, output io.Writer) (*fsearchdb.Database, []candidate.Record, error) {
-	if source.loader != nil {
-		database, err := source.load(ctx, indexScopeFor(request))
+// stream writes framed indexed candidates to output as they are decoded and
+// returns the complete snapshot and records once the index has been read. A
+// cached or injected snapshot is written in batches without querying again.
+func (source *indexedSource) stream(ctx context.Context, request candidate.BuildRequest, output io.Writer) (*fsearchdb.Database, []candidate.Record, error) {
+	scope := indexScopeFor(request)
+	if source.loader != nil || source.cached(scope) != nil {
+		database, err := source.load(ctx, scope)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -51,7 +55,7 @@ func (source *indexedSource) streamInitial(ctx context.Context, request candidat
 		batchBytes = 0
 		return nil
 	}
-	err := streamUnearth(ctx, source.home, source.environment, func(entry fsearchdb.Entry) error {
+	err := streamUnearth(ctx, source.home, source.environment, scope == indexScopeDirectories, func(entry fsearchdb.Entry) error {
 		if err := context.Cause(ctx); err != nil {
 			return err
 		}

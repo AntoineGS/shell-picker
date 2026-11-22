@@ -19,6 +19,9 @@ type OptionsConfig struct {
 	Header         string
 	ListenAddress  string
 	InitialLoading bool
+	// StreamToggles binds the load completion, disarmed until a source switch
+	// streams its records after the switch is published.
+	StreamToggles bool
 }
 
 var errInvalidListenAddress = errors.New("fzf: invalid listen address")
@@ -110,16 +113,15 @@ func optionsForPlatform(config OptionsConfig, goos string) ([]string, error) {
 		start = []action{keyAction("unbind", normalKeys), transformEvent(protocol.OpQuery)}
 		options = append(options, binding("change", transformEvent(protocol.OpQuery)))
 	}
-	if config.InitialLoading {
-		loadingKeys := []string{"ctrl-f", "ctrl-alt-f", "ctrl-l", "tab", "right", "ctrl-h", "left", "/", "~",
-			"shift-scroll-up", "shift-scroll-down"}
-		start = []action{startUnbind(), keyAction("unbind", loadingKeys)}
-		if config.Completion {
-			loadingKeys = append(loadingKeys, "change")
+	if config.InitialLoading || config.StreamToggles {
+		options = append(options, loadCompletionBindings(config.Completion)...)
+		if config.InitialLoading {
+			start = []action{startUnbind(), keyAction("unbind", inputLoadingKeys)}
+		} else {
+			start = append(start, keyAction("unbind", []string{loadCompletionKey}))
 		}
-		options = append(options, binding("load", keyAction("unbind", []string{"load"}),
-			transformEvent(protocol.OpInputLoaded), keyAction("rebind", loadingKeys), changePreviewDefault()))
-	} else if !listenEnabled && goos != "windows" {
+	}
+	if !config.InitialLoading && !listenEnabled && goos != "windows" {
 		start = append(start, transformDisplay())
 	}
 	options = append(options, binding("start", start...))

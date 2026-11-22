@@ -98,15 +98,20 @@ func loadUnearth(ctx context.Context, root string, environment []string, directo
 // streamUnearth exposes each independently validated path record as it arrives.
 // Its returned error remains authoritative: callers must not accept a streamed
 // prefix unless the process exits successfully.
-func streamUnearth(ctx context.Context, root string, environment []string, emit func(fsearchdb.Entry) error) error {
+func streamUnearth(ctx context.Context, root string, environment []string, directoriesOnly bool, emit func(fsearchdb.Entry) error) error {
 	executable, err := findUnearth(environment)
 	if err != nil {
 		return err
 	}
+	args := []string{"--require-live-index", "--index-binary", "--stream-index-binary"}
+	if directoriesOnly {
+		args = append(args, "--dir")
+	}
+	args = append(args, "--hidden", "*", root)
 	stdout, stdoutWriter := io.Pipe()
 	var stderr limitedBuffer
 	child, err := (process.Runner{}).Start(ctx, process.Spec{
-		Path: executable, Args: []string{"--require-live-index", "--index-binary", "--stream-index-binary", "--hidden", "*", root},
+		Path: executable, Args: args,
 		Env: environment, Stdout: stdoutWriter, Stderr: &stderr,
 		Containment: process.ContainmentOwnTree, WaitDelay: unearthWaitDelay,
 	})

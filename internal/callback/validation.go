@@ -17,7 +17,7 @@ func ValidateLocal(command Command, lookupEnv func(string) string) error {
 			!validKey(command.Opcode, lookupEnv("FZF_KEY")) {
 			return ErrKey
 		}
-	case KindLoad, KindPreview, KindDisplay, KindInfo, KindEmptySource, KindInvalidPreview, KindLiteral:
+	case KindLoad, KindStreamLoad, KindPreview, KindDisplay, KindInfo, KindEmptySource, KindInvalidPreview, KindLiteral:
 		return nil
 	default:
 		return ErrGrammar

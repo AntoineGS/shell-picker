@@ -4,7 +4,7 @@ Candidate rows use exactly `KIND<TAB>ESCAPED_DISPLAY<TAB>PADDED_BASE64_PAYLOAD`,
 
 The zoxide source boundary accepts at most 4 MiB total output, 1,000,000 rows, and 128 KiB per row. These limits match the protocol's external output and candidate-count bounds while covering legal platform paths, including Windows extended paths. An exact limit is valid; limit plus one is a malformed soft failure, all records are discarded, and the child is cancelled and reaped.
 
-Callbacks have a closed grammar: events are exactly `e:mi`, `e:ma`, `e:es`, `e:fw`, `e:up`, `e:sl`, `e:hm`, `e:en`, `e:rs`, `e:mk`, `e:sf`, `e:fa`, `e:qy`, or `e:il`; `e:sf` toggles the candidate source between the browser and the platform's indexed source, `e:fa` forces files-only indexed search, and `e:qy` updates editable-path completion. Mark callbacks use `FZF_CURRENT_ITEM` and update the authoritative per-source cache before fzf's native toggle action. Source switching does not transport or infer marks from fzf's selected-file placeholder. Preview is exactly `p` or the fixed local `p:invalid`; display is exactly `d`; info is exactly `i:cd` or `i:cp`; coordinator-backed loads are `l:<positive decimal generation>:<positive decimal eventID>`, while non-coordinator loads may use `l:<positive decimal generation>`; neither component permits zero, sign, or leading zero. The fixed local `l:empty` is a zero-byte candidate source, and `p:invalid` writes exactly `[Invalid Path]`. Fixed local callbacks accept no query or path arguments and bypass IPC. The local `v:<unpadded URL-safe base64>` callback decodes at most 32 KiB of literal text for fzf query, search, and prompt transforms; decoded text is written as data, never interpreted as shell or action syntax. `FZF_CURRENT_ITEM` carries the selected wire row. The callback parser rejects every other form instead of interpreting shell text.
+Callbacks have a closed grammar: events are exactly `e:mi`, `e:ma`, `e:es`, `e:fw`, `e:up`, `e:sl`, `e:hm`, `e:en`, `e:rs`, `e:mk`, `e:sf`, `e:fa`, `e:qy`, or `e:il`; `e:sf` toggles the candidate source between the browser and the platform's indexed source, `e:fa` forces files-only indexed search, and `e:qy` updates editable-path completion. Mark callbacks use `FZF_CURRENT_ITEM` and update the authoritative per-source cache before fzf's native toggle action. Source switching does not transport or infer marks from fzf's selected-file placeholder. Preview is exactly `p` or the fixed local `p:invalid`; display is exactly `d`; info is exactly `i:cd` or `i:cp`; coordinator-backed loads are `l:<positive decimal generation>:<positive decimal eventID>`, while non-coordinator loads may use `l:<positive decimal generation>`; streamed source switches load `l:s:<positive decimal stream ID>`; no component permits zero, sign, or leading zero. The fixed local `l:empty` is a zero-byte candidate source, and `p:invalid` writes exactly `[Invalid Path]`. Fixed local callbacks accept no query or path arguments and bypass IPC. The local `v:<unpadded URL-safe base64>` callback decodes at most 32 KiB of literal text for fzf query, search, and prompt transforms; decoded text is written as data, never interpreted as shell or action syntax. `FZF_CURRENT_ITEM` carries the selected wire row. The callback parser rejects every other form instead of interpreting shell text.
 
 Candidate source is independent of interaction mode. Browser is the zero
 value for compatibility; indexed identifies entries read from the platform's
@@ -19,9 +19,23 @@ only. Search matching uses fzf semantics.
 On initial Linux `search`, stdin records are provisional until the strict CLI
 exits successfully and the picker installs the authoritative generation. Then
 fzf reads EOF and calls the one-time `e:il` load event. The picker rejects
-selection before both steps complete. Subsequent source changes use normal
-generation loads. Deploy the picker with a compatible Unearth client that
-supports `--stream-index-binary`.
+selection before both steps complete. Deploy the picker with a compatible
+Unearth client that supports `--stream-index-binary`.
+
+On Linux, a Ctrl-F switch from the browser to the indexed source streams the
+same way in sessions without the CD zoxide enrichment coordinator. The `e:sf`
+effect publishes the indexed state without building candidates, unbinds the
+list-dependent keys except Ctrl-F, and starts an asynchronous `reload(l:s:<id>)`.
+Typing and cursor movement stay live while records arrive; every other event is
+ignored and previews resolve nothing. The stream callback publishes the complete
+generation before its response ends, after which fzf's load event reports `e:il`
+and the picker restores the indexed header and saved marks. Ctrl-F while
+loading cancels the stream and restores the saved browser view; a failed stream
+restores it with the retry header. Esc still aborts. Because fzf collects the
+actions of events queued together before running them, the `load` event only
+triggers `ctrl-alt-shift-end`, whose `e:il` binding is unbound except while a
+load is awaited. CD sessions with the coordinator and other platforms keep
+synchronous generation loads.
 
 The `e:fa` event forces files-only indexed search, including from a CD
 session. It is bound to `ctrl-alt-f` (the terminal mapping for Ctrl+Shift+F).
@@ -73,7 +87,9 @@ zoxide.enrichment,discarded|failed,nonzero,none,0/0,zoxide_*:policy+outcome|zoxi
 zoxide.enrichment,published,nonzero,none,0/0,candidate_count|zoxide_*:policy+outcome|zoxide_us
 ```
 
-The listener binds `127.0.0.1:0`. Routes use the literal `RequestURI` /v1/event, /v1/event/finalize, /v1/load, /v1/load/finalize, /v1/display, or /v1/preview; `RawQuery` and `RawPath` must both be empty. Before constant-time token comparison, the server requires exactly one Authorization field with exactly one value in the grammar `Authorization: Bearer <token>`.
+The listener binds `127.0.0.1:0`. Routes use the literal `RequestURI` /v1/event, /v1/event/finalize, /v1/load, /v1/load/finalize, /v1/load/stream, /v1/display, or /v1/preview; `RawQuery` and `RawPath` must both be empty. Before constant-time token comparison, the server requires exactly one Authorization field with exactly one value in the grammar `Authorization: Bearer <token>`.
+
+/v1/load/stream accepts exactly `{"stream":N}` for a nonzero ID and uses the same authentication and validation. Only the active streamed switch is accepted, by exactly one request; unknown, retired, or replayed IDs are rejected with 404 before any record is written. The `application/octet-stream` body is flushed as records are decoded and shares the 256 MiB framed-candidate limit. A failure before the first byte returns an error status; a later failure aborts the connection, so the callback never reports a partial list as complete. The client allows two minutes per stream.
 
 The local `info` callback records its privacy-safe start and completion directly through the inherited trace sink; it carries no query, current-item, path, credential, generation, or error-text fields and does not use a session IPC invocation route.
 

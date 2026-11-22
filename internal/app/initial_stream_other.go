@@ -13,6 +13,6 @@ import (
 
 func supportsInitialIndexedStream() bool { return false }
 
-func (source *indexedSource) streamInitial(_ context.Context, _ candidate.BuildRequest, _ io.Writer) (*fsearchdb.Database, []candidate.Record, error) {
-	return nil, nil, errors.New("initial indexed streaming is unsupported on this platform")
+func (source *indexedSource) stream(_ context.Context, _ candidate.BuildRequest, _ io.Writer) (*fsearchdb.Database, []candidate.Record, error) {
+	return nil, nil, errors.New("indexed streaming is unsupported on this platform")
 }

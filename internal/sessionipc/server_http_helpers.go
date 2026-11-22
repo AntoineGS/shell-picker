@@ -14,7 +14,7 @@ func canonicalRoute(request *http.Request) (string, bool) {
 		return "", false
 	}
 	switch request.RequestURI {
-	case "/v1/event", "/v1/event/finalize", "/v1/load", "/v1/load/finalize", "/v1/display", "/v1/preview":
+	case "/v1/event", "/v1/event/finalize", "/v1/load", "/v1/load/finalize", "/v1/load/stream", "/v1/display", "/v1/preview":
 		return request.RequestURI, true
 	default:
 		return "", false

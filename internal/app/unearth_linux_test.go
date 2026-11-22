@@ -161,7 +161,7 @@ func TestStreamUnearthEmitsPrefixBeforeChildSuccessAndReturnsExitFailure(t *test
 		var entries []fsearchdb.Entry
 		err := streamUnearth(context.Background(), "/fixture", []string{
 			"PATH=" + bin, "READY=" + ready, "RELEASE=" + release,
-		}, func(entry fsearchdb.Entry) error {
+		}, false, func(entry fsearchdb.Entry) error {
 			entries = append(entries, entry)
 			received <- entry
 			return nil

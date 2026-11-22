@@ -22,6 +22,7 @@ const (
 	KindEmptySource
 	KindInvalidPreview
 	KindLiteral
+	KindStreamLoad
 )
 
 type Command struct {
@@ -76,6 +77,13 @@ func Parse(raw string) (Command, error) {
 	if raw == "p:invalid" {
 		return Command{Kind: KindInvalidPreview}, nil
 	}
+	if stream, ok := strings.CutPrefix(raw, "l:s:"); ok {
+		id, ok := parseCanonicalID(stream)
+		if !ok {
+			return Command{}, ErrGrammar
+		}
+		return Command{Kind: KindStreamLoad, Generation: id}, nil
+	}
 	if !strings.HasPrefix(raw, "l:") {
 		return Command{}, ErrGrammar
 	}
@@ -109,4 +117,18 @@ func Parse(raw string) (Command, error) {
 		}
 	}
 	return Command{Kind: KindLoad, Generation: generation, EventID: eventID}, nil
+}
+
+// parseCanonicalID accepts a nonzero decimal uint64 without sign or leading zeros.
+func parseCanonicalID(digits string) (uint64, bool) {
+	if digits == "" || digits[0] == '0' {
+		return 0, false
+	}
+	for _, digit := range []byte(digits) {
+		if digit < '0' || digit > '9' {
+			return 0, false
+		}
+	}
+	id, err := strconv.ParseUint(digits, 10, 64)
+	return id, err == nil && id != 0
 }

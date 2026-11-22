@@ -131,9 +131,30 @@ func (source *indexedSource) load(ctx context.Context, scope indexScope) (*fsear
 }
 
 func (source *indexedSource) cache(database *fsearchdb.Database) {
+	source.cacheScope(indexScopeAll, database)
+}
+
+func (source *indexedSource) cacheScope(scope indexScope, database *fsearchdb.Database) {
 	source.mu.Lock()
-	source.database = database
+	if scope == indexScopeDirectories {
+		source.directories = database
+	} else {
+		source.database = database
+	}
 	source.mu.Unlock()
+}
+
+// cached returns the snapshot that already covers scope, if any.
+func (source *indexedSource) cached(scope indexScope) *fsearchdb.Database {
+	source.mu.Lock()
+	defer source.mu.Unlock()
+	if source.database != nil {
+		return source.database
+	}
+	if scope == indexScopeDirectories {
+		return source.directories
+	}
+	return nil
 }
 
 func (source *indexedSource) build(ctx context.Context, request candidate.BuildRequest) (candidate.BuildResult, error) {

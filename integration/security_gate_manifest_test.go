@@ -52,8 +52,9 @@ var task20GateManifest = []task20GatePackage{
 		"TestCDSourceSwitchRestoresNativeSelectionForEachSource",
 		"TestValidateCDPrefersCachedMarkWhenMarkedDirectoryIsNotVisible",
 	}},
-	{path: "./internal/sessionipc", selectedUnix: 19, selectedWindows: 19, tests: []string{
+	{path: "./internal/sessionipc", selectedUnix: 20, selectedWindows: 20, tests: []string{
 		"TestServerRejectsNoncanonicalRouteTargetsBeforeBackend",
+		"TestServerRejectsUnauthorizedAndMalformedStreamLoadsBeforeBackend",
 		"TestServerAcceptsOnlyOneExactRawAuthorizationValue",
 		"TestServerRejectsChunkedEventRequestAtLimitPlusOne",
 		"TestServerRejectsSeventeenthHandlerAndCloseCancelsAndJoins",
@@ -260,7 +261,7 @@ var task20GateManifest = []task20GatePackage{
 		"TestCreateDirectoryTreeRejectsSymlinkInBaseAncestry",
 		"TestCreateDirectoryTreeErrorsAndPreservesExistingParents",
 	}},
-	{path: "./integration", selectedUnix: 68, selectedWindows: 118, tests: []string{
+	{path: "./integration", selectedUnix: 69, selectedWindows: 118, tests: []string{
 		"TestRealFZFCtrlHReturnsToParent",
 		"TestRealFZFForcedFilesSearchFromCD",
 		"TestRealFZFSourceRoundTripRetainsZoxide",
