@@ -105,6 +105,36 @@ func TestRealFZFStreamedSourceSwitchShowsRecordsEarlyAndCtrlFCancels(t *testing.
 	fixture.AssertAccepted(t, term, filepath.Base(alpha))
 }
 
+func TestRealFZFFilesOnlySwitchFiltersWhileIndexIsLoading(t *testing.T) {
+	fixture := newRealFZFFixture(t, requireRealFZF(t), "streamed files-only switch")
+	environment, release := fixture.slowIndexFixture(t,
+		[]byte(filepath.Join(fixture.cwd, "early-file.txt")),
+		[]byte(filepath.Join(fixture.cwd, "late-directory")+"/"), false)
+	term := fixture.startSized(t, protocol.PickerCP, environment, 120, 35)
+	defer term.Close()
+	defer func() { _ = os.WriteFile(release, nil, 0o600) }()
+	term.WaitBarrier(testContext(t), barrier{Event: "fzf.start", Count: 1})
+	if err := term.Send([]byte{0x1b, 0x06}); err != nil {
+		t.Fatal(err)
+	}
+	waitForTerminalText(t, term, "early-file.txt")
+	beforeQuery := len(term.Output())
+	if err := term.Send([]byte("late-directory")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTerminalTextAfter(t, term, beforeQuery, "0/1")
+
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitForTerminalText(t, term, "Unearth · files only")
+	beforeClear := len(term.Output())
+	if err := term.Send(bytes.Repeat([]byte{0x7f}, len("late-directory"))); err != nil {
+		t.Fatal(err)
+	}
+	waitForTerminalTextAfter(t, term, beforeClear, "1/1") // The late directory was excluded.
+}
+
 func TestRealFZFStreamedSourceSwitchFailureRestoresBrowserWithRetryHeader(t *testing.T) {
 	fixture := newRealFZFFixture(t, requireRealFZF(t), "failed streamed source switch")
 	alpha := filepath.Join(fixture.cwd, "alpha.txt")

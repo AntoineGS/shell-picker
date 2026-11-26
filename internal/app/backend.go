@@ -108,7 +108,7 @@ func (backend *pickerBackend) HandleEvent(ctx context.Context, event protocol.Ev
 	if cause := context.Cause(ctx); cause != nil {
 		return sessionipc.EventResult{}, cause
 	}
-	if backend.toggles.enabled && event.Opcode == protocol.OpSourceToggle {
+	if backend.toggles.enabled {
 		result, streamed, err := backend.beginToggleStream(ctx, event)
 		if err != nil || streamed {
 			backend.metrics.recordCallback(time.Since(started))

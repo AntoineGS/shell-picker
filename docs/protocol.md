@@ -22,8 +22,9 @@ fzf reads EOF and calls the one-time `e:il` load event. The picker rejects
 selection before both steps complete. Deploy the picker with a compatible
 Unearth client that supports `--stream-index-binary`.
 
-On Linux, a Ctrl-F switch from the browser to the indexed source streams the
-same way in sessions without the CD zoxide enrichment coordinator. The `e:sf`
+On Linux, both Ctrl+F and Ctrl+Shift+F stream when switching from the browser
+to the indexed source in sessions without the CD zoxide enrichment coordinator.
+Ctrl+Shift+F filters out directories as records arrive. The `e:sf` or `e:fa`
 effect publishes the indexed state without building candidates, unbinds the
 list-dependent keys except Ctrl-F, and starts an asynchronous `reload(l:s:<id>)`.
 Typing and cursor movement stay live while records arrive; every other event is

@@ -17,7 +17,7 @@ type IndexedStream struct {
 	Effect protocol.Effect
 }
 
-// BeginIndexedStream applies the indexed source state for a Ctrl-F switch out
+// BeginIndexedStream applies the indexed source state for a search shortcut out
 // of the browser without building candidates. The current records remain the
 // browser records until FinishIndexedStream publishes the streamed set, so
 // callers must not resolve candidates against the snapshot in between. It
@@ -29,7 +29,7 @@ func BeginIndexedStream(ctx context.Context, actor *Actor, event protocol.Event)
 	if actor == nil {
 		return IndexedStream{}, false, errors.New("session indexed stream: nil actor")
 	}
-	if event.Opcode != protocol.OpSourceToggle {
+	if event.Opcode != protocol.OpSourceToggle && event.Opcode != protocol.OpFilesSearch {
 		return IndexedStream{}, false, nil
 	}
 	snapshot, err := actor.Current(ctx)

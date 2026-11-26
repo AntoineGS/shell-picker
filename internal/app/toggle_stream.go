@@ -16,7 +16,7 @@ import (
 
 var errToggleStreamCanceled = errors.New("streamed source switch canceled")
 
-// toggleStreams tracks the one Ctrl-F switch into the indexed source whose
+// toggleStreams tracks the one active switch into the indexed source whose
 // records are streamed to fzf. From the switch until fzf reports the list as
 // loaded, only Ctrl-F (cancel) and the load completion reach the session.
 type toggleStreams struct {

@@ -261,7 +261,7 @@ var task20GateManifest = []task20GatePackage{
 		"TestCreateDirectoryTreeRejectsSymlinkInBaseAncestry",
 		"TestCreateDirectoryTreeErrorsAndPreservesExistingParents",
 	}},
-	{path: "./integration", selectedUnix: 70, selectedWindows: 118, tests: []string{
+	{path: "./integration", selectedUnix: 71, selectedWindows: 118, tests: []string{
 		"TestRealFZFCtrlHReturnsToParent",
 		"TestRealFZFForcedFilesSearchFromCD",
 		"TestRealFZFSourceRoundTripRetainsZoxide",
