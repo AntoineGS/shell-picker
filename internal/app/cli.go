@@ -71,7 +71,7 @@ func runProbeCLI(ctx context.Context, args []string, streams Streams, build stri
 func runPickerCLI(ctx context.Context, args []string, streams Streams, executable string, dependencies *Dependencies) int {
 	options, err := parsePickerArgs(args, executable)
 	if err != nil {
-		fmt.Fprintln(streams.Err, "usage: shell-picker cd|cp|search --cwd PATH --home PATH [--output nul|nuon] [--completion PATH] [--command-line TEXT] [--display auto|inline|fullscreen] [--search-scope all|files] [--fzf PATH] [--zoxide-policy cached|fresh] [--zoxide-timeout DURATION] [--trace FILE]")
+		fmt.Fprintln(streams.Err, "usage: shell-picker cd|cp|search --cwd PATH --home PATH [--output nul|nuon] [--completion PATH] [--command-line TEXT] [--display auto|inline|fullscreen] [--search-scope all|files|directories] [--fzf PATH] [--zoxide-policy cached|fresh] [--zoxide-timeout DURATION] [--trace FILE]")
 		return 2
 	}
 	outcome, err := RunPicker(ctx, options, *dependencies)
@@ -117,10 +117,19 @@ func parsePickerArgs(args []string, executable string) (PickerOptions, error) {
 			}
 			options.Display = value
 		case "--search-scope":
-			if options.Picker != protocol.PickerSearch || (value != "all" && value != "files") {
-				return PickerOptions{}, errors.New("search scope must be all or files for the search picker")
+			if options.Picker != protocol.PickerSearch {
+				return PickerOptions{}, errors.New("search scope requires the search picker")
 			}
-			options.FilesOnly = value == "files"
+			switch value {
+			case "all":
+			case "files":
+				options.FilesOnly = true
+			case "directories":
+				options.Picker = protocol.PickerCD
+				options.StartIndexed = true
+			default:
+				return PickerOptions{}, errors.New("search scope must be all, files, or directories")
+			}
 		case "--home":
 			options.Home = []byte(value)
 		case "--output":

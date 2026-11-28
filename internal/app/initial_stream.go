@@ -21,8 +21,8 @@ type initialIndexInput struct {
 	cancel  context.CancelCauseFunc
 }
 
-func newInitialIndexInput(picker protocol.Picker, customLaunch bool, input *io.ReadCloser) *initialIndexInput {
-	if picker != protocol.PickerSearch || !supportsInitialIndexedStream() || customLaunch {
+func newInitialIndexInput(source protocol.Source, customLaunch bool, input *io.ReadCloser) *initialIndexInput {
+	if source != protocol.SourceIndexed || !supportsInitialIndexedStream() || customLaunch {
 		return nil
 	}
 	reader, writer := io.Pipe()
@@ -59,7 +59,7 @@ func (input *initialIndexInput) start(ctx context.Context, backend *pickerBacken
 			cancel(err)
 			return fmt.Errorf("install initial indexed generation: %w", err)
 		}
-		backend.indexed.cache(database)
+		backend.indexed.cacheScope(indexScopeFor(request), database)
 		traceInitialTransition(backend.trace, backend.metrics.policy, request.Picker, final, request.Location.Path)
 		backend.metrics.recordTransition(final)
 		input.barrier.markActorReady()

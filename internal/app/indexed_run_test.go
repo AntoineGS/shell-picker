@@ -131,3 +131,35 @@ func TestStandaloneFilesOnlySearchFiltersFolders(t *testing.T) {
 		t.Fatalf("files-only outcome=%+v err=%v", outcome, err)
 	}
 }
+
+func TestStandaloneDirectorySearchReturnsOneRankedDirectory(t *testing.T) {
+	fixture := newPickerFixture(t, protocol.PickerCD)
+	options, err := parsePickerArgs([]string{"search", "--cwd", fixture.cwd, "--home", fixture.cwd,
+		"--search-scope", "directories"}, fixture.options.ExecutablePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(fixture.cwd, "Pets")
+	fixture.dependencies.IndexLoader = func(context.Context, string) (*fsearchdb.Database, error) {
+		return &fsearchdb.Database{Entries: []fsearchdb.Entry{
+			{Path: []byte(filepath.Join(dir, "chart.png"))}, {Path: []byte(dir), IsDir: true},
+		}}, nil
+	}
+	fixture.dependencies.launchFZF = func(_ context.Context, config fzf.Config) (fzf.Result, error) {
+		if !contains(config.Options, "--sort") || !contains(config.Options, "--multi=1") {
+			t.Fatal("directory search must rank matches and allow one selection")
+		}
+		framed, err := io.ReadAll(config.Input)
+		if err != nil {
+			return fzf.Result{}, err
+		}
+		if bytes.Count(framed, []byte{0}) != 1 {
+			t.Fatalf("want one directory, got %q", framed)
+		}
+		return fzf.Result{Key: "enter", Records: [][]byte{bytes.TrimSuffix(framed, []byte{0})}}, nil
+	}
+	outcome, err := RunPicker(context.Background(), options, fixture.dependencies)
+	if err != nil || len(outcome.Paths) != 1 || string(outcome.Paths[0]) != dir || outcome.Insert {
+		t.Fatalf("directory jump outcome=%+v err=%v", outcome, err)
+	}
+}

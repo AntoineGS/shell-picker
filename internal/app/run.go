@@ -27,6 +27,7 @@ type PickerOptions struct {
 	CommandLine    string
 	Display        string
 	FilesOnly      bool
+	StartIndexed   bool
 	Picker         protocol.Picker
 	CWD            []byte
 	Home           []byte
@@ -99,7 +100,11 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 	actor := session.New(actorCtx, generate)
 	input := fzf.NewInputStream(nil)
 	var fzfInput io.ReadCloser = input
-	stream := newInitialIndexInput(options.Picker, dependencies.launchFZF != nil, &fzfInput)
+	initialSource := protocol.SourceBrowser
+	if options.Picker == protocol.PickerSearch || options.StartIndexed {
+		initialSource = protocol.SourceIndexed
+	}
+	stream := newInitialIndexInput(initialSource, dependencies.launchFZF != nil, &fzfInput)
 	streamInitial := stream != nil
 	metrics := &pickerMetrics{traceID: traceID, policy: options.ZoxidePolicy,
 		sources: candidate.SourceMetrics{ZoxideOutcome: "not-run"}}
@@ -151,14 +156,9 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 		resolved := pathutil.ResolveCompletion(string(options.CWD), string(options.Home), options.Query)
 		initialLocation = pathutil.Filesystem([]byte(resolved.Directory))
 	}
-	initialPrompt := "[I] "
-	initialSource := protocol.SourceBrowser
-	if options.Picker == protocol.PickerSearch {
-		initialSource = protocol.SourceIndexed
-	}
 	initialState := session.State{
 		Picker: options.Picker, Source: initialSource, Mode: protocol.ModeInsert,
-		Location: initialLocation, Home: pathutil.Filesystem(options.Home), Prompt: initialPrompt,
+		Location: initialLocation, Home: pathutil.Filesystem(options.Home), Prompt: "[I] ",
 		Browser: &session.BrowserContext{
 			Location: initialLocation, Mode: protocol.ModeInsert, SelectedPaths: [][]byte{},
 		},
@@ -168,14 +168,14 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 		initialState.Query = []byte(options.Query)
 		initialState.Browser.Query = []byte(options.Query)
 	}
-	if options.Picker == protocol.PickerSearch {
+	if initialSource == protocol.SourceIndexed {
 		initialState.Indexed = &session.IndexedContext{SelectedPaths: [][]byte{}, FilesOnly: options.FilesOnly}
 		if streamInitial {
 			initialState.Query = []byte(options.Query)
 			initialState.Indexed.Query = []byte(options.Query)
 		}
 	}
-	if options.Picker == protocol.PickerCD && (!options.Completion || string(initialLocation.Path) == string(options.CWD)) {
+	if initialSource == protocol.SourceBrowser && options.Picker == protocol.PickerCD && (!options.Completion || string(initialLocation.Path) == string(options.CWD)) {
 		var source initialZoxideLoader = builder
 		if dependencies.loadInitialZoxide != nil {
 			source = initialZoxideLoaderFunc(dependencies.loadInitialZoxide)
@@ -269,7 +269,7 @@ func RunPicker(ctx context.Context, options PickerOptions, dependencies Dependen
 	}
 	listenAddress, listenAPIKey := sidecar.credentials()
 	fzfOptions, err := fzf.Options(fzf.OptionsConfig{
-		Picker: options.Picker, Prompt: initialPrompt, Header: initialHeader, ListenAddress: listenAddress,
+		Picker: options.Picker, Prompt: initialState.Prompt, Header: initialHeader, ListenAddress: listenAddress,
 		Completion: options.Completion, Query: options.Query, Height: pickerHeight(options.Display, terminal),
 		InitialLoading: streamInitial, StreamToggles: backend.toggles.enabled,
 	})

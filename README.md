@@ -44,6 +44,9 @@ index policy remain searchable. An unavailable or unready live index is an
 error; there is no filesystem-walk or FSearch fallback. Linux's indexed header
 identifies the source as `Unearth`.
 
+For a directory jump, `search --search-scope directories` starts in the indexed
+`cd` view: fzf ranks matching folders and Enter returns one absolute directory path.
+
 Non-Linux platforms continue to use the saved FSearch 6.0 database at
 `$XDG_DATA_HOME/fsearch/fsearch.db` or
 `$HOME/.local/share/fsearch/fsearch.db`. That snapshot reflects the last FSearch

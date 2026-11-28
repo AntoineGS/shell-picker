@@ -130,10 +130,6 @@ func (source *indexedSource) load(ctx context.Context, scope indexScope) (*fsear
 	}
 }
 
-func (source *indexedSource) cache(database *fsearchdb.Database) {
-	source.cacheScope(indexScopeAll, database)
-}
-
 func (source *indexedSource) cacheScope(scope indexScope, database *fsearchdb.Database) {
 	source.mu.Lock()
 	if scope == indexScopeDirectories {
